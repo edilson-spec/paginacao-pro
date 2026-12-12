@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paginação Pro – Edilson Azulejista</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#020617">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/vue@3.4.38/dist/vue.global.prod.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--line:#334155;--ink:#f1f5f9;--mute:#94a3b8;--gold:#f59e0b}
+html,body{height:100%;box-sizing:border-box}
+body{margin:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
+[v-cloak]{display:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:1rem;padding:1rem}
+.inp{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:.5rem;padding:.45rem .6rem;font-size:16px;color:var(--ink)}
+.lbl{display:block;font-size:.7rem;color:var(--mute);margin-bottom:.2rem}
+.btn{background:var(--line);color:#e2e8f0;border-radius:.5rem;padding:.4rem .7rem;font-size:.75rem;font-weight:600;white-space:nowrap}
+.btn.on{background:var(--gold);color:#0f172a}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:.75rem;padding:.6rem}
+.kpi b{display:block;font-size:1.25rem;font-family:ui-monospace,monospace}
+.kpi span{font-size:.65rem;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+.mono{font-family:ui-monospace,monospace}
+th{font-size:.65rem;color:var(--mute);text-transform:uppercase;text-align:left;padding:.5rem}
+td{padding:.5rem;border-top:1px solid var(--line);font-size:.8rem}
+</style>
+</head>
+<body>
+<div id="app" v-cloak class="min-h-screen flex flex-col">
+  <header class="border-b border-slate-800 bg-slate-950 px-4 py-3 flex items-center justify-between gap-3" style="position:sticky;top:0;z-index:40">
+    <div>
+      <h1 class="font-bold text-lg leading-none">PAGINAÇÃO <span style="color:var(--gold)">PRO</span></h1>
+      <p class="text-xs" style="color:var(--mute)">Edilson Azulejista · paginação, sobras e materiais</p>
+    </div>
+    <button class="btn" :class="{on:obra}" @click="toggleObra">MODO OBRA</button>
+  </header>
+
+  <div v-if="obra" class="text-center text-sm font-bold py-2" style="background:var(--gold);color:#0f172a">MODO OBRA ATIVO – guia de campo</div>
+
+  <main class="flex-1 w-full max-w-7xl mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-4" :style="obra?'font-size:1.1rem':''">
+
+    <section v-if="!obra" class="lg:col-span-5 flex flex-col gap-4">
+      <div class="card space-y-3">
+        <div class="flex gap-2">
+          <select class="inp" v-model="pid">
+            <option v-for="p in projetos" :key="p.id" :value="p.id">{{ p.nome || 'Obra sem nome' }}</option>
+          </select>
+          <button class="btn" @click="novoProjeto">+ Nova</button>
+          <button class="btn" @click="duplicarProjeto">Duplicar</button>
+          <button class="btn" style="color:#f87171" @click="delProjeto">Excluir</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">Obra</label><input class="inp" v-model="proj.nome" placeholder="a confirmar"></div>
+          <div><label class="lbl">Cliente</label><input class="inp" v-model="proj.cliente" placeholder="a confirmar"></div>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <button v-for="a in proj.ambientes" :key="a.id" class="btn" :class="{on:a.id===amb.id}" @click="aid=a.id">{{ a.tipo==='parede'?'Parede':'Piso' }} · {{ a.nome }}</button>
+          <button class="btn" @click="addAmb">+ Ambiente</button>
+        </div>
+      </div>
+
+      <div class="card space-y-3">
+        <div class="flex justify-between items-center">
+          <h2 class="font-bold">Configurar ambiente</h2>
+          <button class="text-xs text-red-400" @click="delAmb" :disabled="proj.ambientes.length<=1" :style="proj.ambientes.length<=1?'opacity:.4':''">Excluir ambiente</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">Nome</label><input class="inp" v-model="amb.nome"></div>
+          <div><label class="lbl">Superfície</label>
+            <select class="inp" v-model="amb.tipo"><option value="piso">Piso</option><option value="parede">Parede</option></select></div>
+          <div><label class="lbl">Largura (m)</label><input type="number" inputmode="decimal" min="0" step="0.01" class="inp" v-model.number="amb.largura"></div>
+          <div><label class="lbl">{{ amb.tipo==='parede'?'Altura (m)':'Comprimento (m)' }}</label><input type="number" inputmode="decimal" min="0" step="0.01" class="inp" v-model.number="amb.comprimento"></div>
+        </div>
+        <div>
+          <label class="lbl">Revestimento: largura (cm) · comprimento (cm) · junta (mm)</label>
+          <div class="flex flex-wrap gap-1 mb-2">
+            <button v-for="p in presets" :key="p.join('x')" class="btn" @click="amb.pecaLargura=p[0];amb.pecaComprimento=p[1]">{{ p[0] }}x{{ p[1] }}</button>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <input type="number" inputmode="decimal" min="0" step="0.1" class="inp" v-model.number="amb.pecaLargura" placeholder="Larg. cm">
+            <input type="number" inputmode="decimal" min="0" step="0.1" class="inp" v-model.number="amb.pecaComprimento" placeholder="Comp. cm">
+            <input type="number" inputmode="decimal" min="0" step="0.5" class="inp" v-model.number="amb.junta" placeholder="Junta mm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="lbl">Padrão</label>
+            <select class="inp" v-model="amb.padrao">
+              <option value="alinhado">Alinhado (reto)</option>
+              <option value="amarrado50">Amarração 50%</option>
+              <option value="amarrado33">Amarração 33%</option>
+            </select></div>
+          <div><label class="lbl">Ponto de partida</label>
+            <select class="inp" v-model="amb.pontoPartida">
+              <option value="centro">Centralizado</option>
+              <option value="canto-sup-esq">Canto sup. esquerdo</option>
+              <option value="canto-inf-esq">Canto inf. esquerdo</option>
+              <option value="canto-sup-dir">Canto sup. direito</option>
+              <option value="canto-inf-dir">Canto inf. direito</option>
+            </select></div>
+          <div><label class="lbl">Sobra (%)</label><input type="number" inputmode="decimal" min="0" class="inp" v-model.number="amb.margemPerda"></div>
+        </div>
+        <div class="space-y-2">
+          <label class="flex items-center gap-2 text-sm"><input type="checkbox" v-model="amb.incluirRodaPe"> Incluir rodapé</label>
+          <div v-if="amb.incluirRodaPe" class="grid grid-cols-2 gap-2">
+            <div><label class="lbl">Altura do rodapé (cm)</label><input type="number" inputmode="decimal" min="0" class="inp" v-model.number="amb.alturaRodaPe"></div>
+            <div><label class="lbl">Desconto de vãos (m)</label><input type="number" inputmode="decimal" min="0" step="0.1" class="inp" v-model.number="amb.descontoRodaPe"></div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex justify-between items-center"><label class="lbl" style="margin:0">Vãos e nichos (descontados da área)</label>
+            <button class="btn" @click="amb.interferencias.push({nome:'Vão',largura:0.8,altura:amb.tipo==='parede'?2.1:0.15})">+ Vão</button></div>
+          <div v-for="(v,i) in amb.interferencias" :key="i" class="flex gap-2 items-center">
+            <input class="inp" v-model="v.nome" placeholder="Nome">
+            <input type="number" inputmode="decimal" min="0" step="0.01" class="inp" v-model.number="v.largura" placeholder="Larg. m">
+            <input type="number" inputmode="decimal" min="0" step="0.01" class="inp" v-model.number="v.altura" :placeholder="amb.tipo==='parede'?'Alt. m':'Prof. m'">
+            <button class="text-red-400 px-1" @click="amb.interferencias.splice(i,1)">✕</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section :class="obra?'lg:col-span-12':'lg:col-span-7'" class="flex flex-col gap-4">
+      <div v-if="!obra" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="kpi"><span>Área líquida</span><b>{{ fm(calc.liq) }} m²</b></div>
+        <div class="kpi"><span>Com +{{ +amb.margemPerda || 0 }}%</span><b style="color:#fbbf24">{{ fm(calc.comSobra) }} m²</b></div>
+        <div class="kpi"><span>Peças (com sobra)</span><b style="color:#34d399">{{ calc.pecas }}</b></div>
+        <div class="kpi"><span>Cortes reaproveitados</span><b style="color:#60a5fa">{{ calc.salvas }}</b></div>
+      </div>
+
+      <div v-if="!obra" class="card flex gap-1 overflow-x-auto" style="padding:.5rem">
+        <button class="btn" :class="{on:tab==='2d'}" @click="tab='2d'">Desenho 2D</button>
+        <button class="btn" :class="{on:tab==='sobras'}" @click="tab='sobras'">Sobras</button>
+        <button class="btn" :class="{on:tab==='guia'}" @click="tab='guia'">Guia do azulejista</button>
+        <button class="btn" :class="{on:tab==='materiais'}" @click="tab='materiais'">Lista de materiais</button>
+      </div>
+
+      <!-- 2D -->
+      <div v-show="tab==='2d'&&!obra" class="card space-y-3">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <label class="text-xs flex items-center gap-2"><input type="checkbox" v-model="cotas"> Exibir cotas dos cortes</label>
+          <div class="flex gap-1">
+            <button class="btn" @click="zoom=Math.min(8,zoom*1.25)">+</button>
+            <button class="btn" @click="zoom=Math.max(0.5,zoom/1.25)">-</button>
+            <button class="btn" @click="zoom=1;pan={x:0,y:0}">Reset</button>
+          </div>
+        </div>
+        <div v-if="calc.fino" class="text-xs p-3 rounded-xl" style="background:#451a03;border:1px solid #b45309;color:#fcd34d">
+          Atenção: esta paginação gera recortes menores que 5 cm nas bordas. Experimente o ponto de partida Centralizado.
+        </div>
+        <div style="position:relative;width:100%;height:420px;border-radius:.75rem;overflow:hidden;border:1px solid var(--line);touch-action:none;cursor:grab"
+             @pointerdown="dn" @pointermove="mv" @pointerup="up" @pointercancel="up" @wheel.prevent="roda">
+          <canvas ref="cv" style="display:block;width:100%;height:100%"></canvas>
+        </div>
+        <div class="flex flex-wrap gap-3 text-xs" style="color:var(--mute)">
+          <span><i style="background:#0284c7" class="inline-block w-3 h-3 rounded-sm"></i> Inteira ({{ calc.inteiras }})</span>
+          <span><i style="background:#f59e0b" class="inline-block w-3 h-3 rounded-sm"></i> Recorte ({{ calc.cortes }})</span>
+          <span><i style="background:#dc2626" class="inline-block w-3 h-3 rounded-sm"></i> Filete menor que 5 cm</span>
+          <span>Arraste para mover</span>
+        </div>
+      </div>
+
+      <!-- SOBRAS -->
+      <div v-show="tab==='sobras'&&!obra" class="card space-y-4">
+        <h3 class="font-bold">Controle de sobras</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+          <div class="kpi space-y-1">
+            <div class="flex justify-between"><span>Peças inteiras</span><b style="font-size:1rem">{{ calc.inteiras }}</b></div>
+            <div class="flex justify-between"><span>Recortes necessários</span><b style="font-size:1rem">{{ calc.cortes }}</b></div>
+            <div class="flex justify-between"><span>Reaproveitados de retalho</span><b style="font-size:1rem;color:#34d399">-{{ calc.salvas }}</b></div>
+            <div class="flex justify-between"><span>Novas peças cortadas</span><b style="font-size:1rem;color:#fbbf24">{{ calc.cortes-calc.salvas }}</b></div>
+          </div>
+          <div class="kpi space-y-1" v-if="amb.incluirRodaPe">
+            <div class="flex justify-between"><span>Perímetro do rodapé</span><b style="font-size:1rem">{{ fm(calc.perim) }} m</b></div>
+            <div class="flex justify-between"><span>Tiras necessárias</span><b style="font-size:1rem">{{ calc.tiras }}</b></div>
+            <div class="flex justify-between"><span>Tiras por peça</span><b style="font-size:1rem">{{ calc.tirasPeca }}</b></div>
+            <div class="flex justify-between"><span>Peças para rodapé</span><b style="font-size:1rem;color:#34d399">{{ calc.pecasRoda }}</b></div>
+          </div>
+          <div v-else class="kpi text-xs italic" style="color:var(--mute)">Rodapé não ativado neste ambiente.</div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead><tr><th>Borda</th><th>Corte (cm)</th><th>Sobra (cm)</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr v-for="(c,i) in calc.lista" :key="i">
+                <td>{{ c.borda }}</td>
+                <td class="mono" style="color:#fcd34d">{{ c.w.toFixed(1) }} x {{ c.h.toFixed(1) }}</td>
+                <td class="mono">{{ c.sobra.toFixed(1) }}</td>
+                <td>{{ c.re ? 'Reaproveitado' : 'Corte novo' }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-if="calc.totalLista>calc.lista.length" class="text-xs mt-2" style="color:var(--mute)">Mostrando {{ calc.lista.length }} de {{ calc.totalLista }} recortes.</p>
+        </div>
+      </div>
+
+      <!-- GUIA -->
+      <div v-show="tab==='guia'||obra" class="card space-y-4">
+        <h3 class="font-bold" style="color:#fbbf24">{{ amb.nome }} – guia de assentamento</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="kpi"><span>Recorte nas bordas (largura)</span>
+            <b>E {{ fmtB(calc.bordas.esq) }} · D {{ fmtB(calc.bordas.dir) }}</b></div>
+          <div class="kpi"><span>Recorte nas bordas ({{ amb.tipo==='parede'?'altura':'comprimento' }})</span>
+            <b>S {{ fmtB(calc.bordas.sup) }} · I {{ fmtB(calc.bordas.inf) }}</b></div>
+        </div>
+        <p class="text-xs" style="color:var(--mute)">Valores em cm ("-" = peça inteira na borda). Trace a linha mestra a partir do ponto de partida escolhido: {{ nomePonto }}. Peças inteiras: {{ calc.inteiras }}; recortes: {{ calc.cortes }}.</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="kpi"><span>Argamassa (8,5 kg/m²)</span><b>{{ fm(calc.liq*8.5,1) }} kg</b><span>{{ Math.ceil(calc.liq*8.5/20) }} sacos de 20 kg</span></div>
+          <div class="kpi"><span>Rejunte</span><b style="font-size:.85rem">orientação do vendedor da loja</b></div>
+          <div class="kpi"><span>Niveladores (estimativa)</span><b>{{ (calc.inteiras+calc.cortes)*4 }}</b></div>
+        </div>
+        <div class="text-xs space-y-1" style="color:var(--mute)">
+          <p>Conferir limpeza do contrapiso/emboço, esquadro (3-4-5), caimento para ralos e lote/tonalidade das caixas.</p>
+          <p>Usar desempenadeira adequada e dupla colagem em peças grandes.</p>
+        </div>
+        <button v-if="obra" class="btn" @click="toggleObra">Sair do modo obra</button>
+      </div>
+
+      <!-- MATERIAIS -->
+      <div v-show="tab==='materiais'&&!obra" class="card space-y-4">
+        <div>
+          <h3 class="font-bold">Lista de materiais</h3>
+          <p class="text-xs" style="color:var(--mute)">Todos os ambientes da obra. Revestimento com a sobra de cada ambiente (padrão 15%) e argamassa a 8,5 kg/m² sobre a área real. Texto pronto para colar no WhatsApp.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full">
+            <thead><tr><th>Ambiente</th><th>Área real</th><th>Sobra</th><th>Com sobra</th><th>Peças</th></tr></thead>
+            <tbody>
+              <tr v-for="(i,k) in lista.itens" :key="k">
+                <td>{{ i.nome }}</td><td class="mono">{{ fm(i.liq) }} m²</td><td class="mono">{{ i.pct }}%</td>
+                <td class="mono" style="color:#fcd34d">{{ fm(i.sobra) }} m²</td><td class="mono">{{ i.pecas }}<span v-if="i.pecasRoda"> + {{ i.pecasRoda }} rodapé</span></td>
+              </tr>
+              <tr style="font-weight:700"><td>Total</td><td class="mono">{{ fm(lista.totLiq) }} m²</td><td></td><td class="mono" style="color:#fbbf24">{{ fm(lista.totSobra) }} m²</td><td class="mono">{{ lista.totPecas }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-center">
+          <div class="kpi"><span>Argamassa</span><b>{{ fm(lista.kgArg,1) }} kg</b><span>{{ lista.sacos }} sacos de 20 kg</span></div>
+          <div class="kpi"><span>Rejunte</span><span style="display:block;margin-top:.3rem;text-transform:none">quantidade com o vendedor da loja</span></div>
+        </div>
+        <textarea ref="txt" readonly :value="lista.texto" rows="14" class="inp mono" style="font-size:.75rem"></textarea>
+        <button class="btn on w-full" style="padding:.7rem" @click="copiar">{{ copiado?'Copiado!':'Copiar para WhatsApp' }}</button>
+      </div>
+    </section>
+  </main>
+  <footer class="text-center text-xs py-3" style="color:var(--mute)">Paginação Pro · os dados ficam salvos neste aparelho</footer>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
